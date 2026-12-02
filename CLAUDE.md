@@ -86,14 +86,15 @@ single Docker container.
 - **Deploy secrets**: `VPS_HOST`, `VPS_DEPLOY_USER` and `VPS_DEPLOY_KEY`, in the repo's `vps`
   environment. Only `deploy/rotate-key.sh torrent-bot`, run from a vps checkout, sets or
   rotates them; never set them by hand.
-- **Deploys go only through the deploy gate.** The deploy job is `tayl0r/vps-deploy`, pinned
-  by full commit SHA. It logs in with the `VPS_*` secrets and can only redeploy this app: the
-  server picks the image from its own compose and the migration from the vps app manifest, so
-  never pass either from the workflow. Bump the pin only after reading its diff, and
-  never add another way of SSHing to the server. A failed deploy says why in the job log's
-  `VPS deploy` error, and on the gate's `deploy-gate:` line when the gate ran. Exit 2
-  (refused) also pages Taylor as a possible leaked deploy key, so find out why before
-  re-running it.
+- **Deploys go only through the deploy gate.** The deploy job is `tayl0r/vps-deploy`'s
+  workflow, and guard and the build run vps-deploy's commit check
+  (`tayl0r/vps-deploy/commit-check`). Both are pinned by full commit SHA. The deploy job logs
+  in with the `VPS_*` secrets and can only redeploy this app: the server picks the image from
+  its own compose and the migration from the vps app manifest, so never pass either from the
+  workflow. Pin both only at a release tag's commit on vps-deploy's `main`, and never add
+  another way of SSHing to the server. A failed deploy says why in the job log's `VPS deploy`
+  error, and on the gate's `deploy-gate:` line when the gate ran. Exit 2 (refused) also pages
+  Taylor as a possible leaked deploy key, so find out why before re-running it.
 
 ```bash
 # Logs / status / restart (admin key)
@@ -104,4 +105,4 @@ ssh root@107.172.161.177 "cd /opt/apps/torrent-bot && docker compose restart"
 
 This repo has no `prod` branch (one instance, deployed from `main`). If one is added, its first push may be refused, since `main` holds old merge commits (vps's `DEPLOY.md` (tayl0r/vps) § GitHub repo settings (every repo)), and this applies to it:
 
-**`prod` is fast-forward only.** Promote with `git fetch origin && git push origin origin/main:refs/heads/prod` (GitHub's `main`, never your local one). Push nothing else to `prod`: no direct commit, no force push, no PR with base `prod`, no merge commit on it. If a push to `prod` or a prod deploy is refused, stop and tell Taylor: rollbacks and the fix for a diverged `prod` are his call, even though your gh login can do them (vps's `DEPLOY.md` (tayl0r/vps) § GitHub repo settings (every repo)).
+**`prod` is fast-forward only.** Promote with `git fetch origin && git push origin origin/main:refs/heads/prod` (GitHub's `main`, not your local one). Push nothing else to `prod`: no direct commit, `git revert`, force push, merge commit or PR with base `prod`. If GitHub refuses a push to `prod`, or `guard` says the commit isn't on `main`, stop and tell Taylor: the fix is his call, though your gh login could do it (vps's `DEPLOY.md` (tayl0r/vps) § GitHub repo settings (every repo)). A gate exit 2 follows the deploy-gate rule.
