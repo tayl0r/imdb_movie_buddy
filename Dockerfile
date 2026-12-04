@@ -10,5 +10,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
+RUN useradd bot
+USER bot
+
 # Socket-mode worker: connects out to Slack, no inbound port.
 CMD ["python3", "slack_bot.py"]
