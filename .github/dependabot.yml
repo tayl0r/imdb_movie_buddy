@@ -14,3 +14,13 @@ updates:
       # a vps-deploy major can change what the server's gate expects, so it lands with the gate's own update
       - dependency-name: "tayl0r/vps-deploy*"   # a reusable workflow's name includes its path
         update-types: ["version-update:semver-major"]
+  - package-ecosystem: pip   # requirements.txt's pins, indirect ones included
+    directory: /
+    schedule:
+      interval: daily
+    cooldown:
+      default-days: 7   # vps's DEPLOY.md (tayl0r/vps) § Dependency cooldown
+    ignore:
+      # 3.0 removed the options error_tracking.py scrubs with, so moving to 3.x is its own change
+      - dependency-name: sentry-sdk
+        update-types: ["version-update:semver-major"]
