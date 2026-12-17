@@ -2,6 +2,7 @@
 """Slack bot for interactive torrent downloads via DM messages."""
 
 import json
+import logging
 import os
 import re
 import sys
@@ -512,7 +513,12 @@ def main():
 
     print("Starting Slack bot (socket mode)...")
     start_heartbeat(HEARTBEAT_URL)
-    handler = SocketModeHandler(app, env["SLACK_APP_TOKEN"])
+    # The socket-mode client logs through the logger it's given: Bolt's app logger, at WARNING, by default. Its own, at
+    # INFO, puts each connect and close in the log, with the reason.
+    logging.basicConfig(format="%(levelname)s %(name)s: %(message)s")
+    socket_logger = logging.getLogger("slack_sdk.socket_mode")
+    socket_logger.setLevel(logging.INFO)
+    handler = SocketModeHandler(app, env["SLACK_APP_TOKEN"], logger=socket_logger)
     handler.start()
 
 

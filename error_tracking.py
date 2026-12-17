@@ -8,6 +8,7 @@ import sentry_sdk
 # response_urls can post to a channel. Userinfo runs to the last "@", so an "@" in a password goes too. "\/" is accepted
 # for JSON-escaped URLs. The scheme is capped to keep the scan linear (sentry-sdk 2.x doesn't truncate strings).
 _URL = re.compile(r"([a-z][a-z0-9+.-]{0,31}:(?:\\?/){2})(?:[^\s/?#]*@)?([^\s/?#\"'<>\\]*)[^\s\"'<>]*", re.I)
+_UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I)
 
 
 def init_error_tracking(env):
@@ -43,4 +44,10 @@ def scrub_event(event, hint):
         data = crumb.get("data") or {}
         data.pop("http.query", None)
         data.pop("http.fragment", None)
-    return cut_urls(event)
+    event = cut_urls(event)
+    logentry = event.get("logentry")
+    if logentry and not event.get("exception"):
+        # GlitchTip groups by this, not the title: a log line with an id in it (slack_sdk's socket-mode session id) is
+        # one issue, not one per line.
+        event["fingerprint"] = [event.get("logger") or "", _UUID.sub("<id>", logentry.get("message") or "")]
+    return event
