@@ -14,6 +14,7 @@ from slack_bolt import App
 from slack_bolt.adapter.socket_mode import SocketModeHandler
 
 from env_utils import load_env
+from error_tracking import init_error_tracking
 from search_iptorrents import (
     clean_search_query,
     fetch_search,
@@ -40,6 +41,8 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # Load credentials
 env = load_env()
+# Before App(), whose auth.test call can crash at start.
+ERROR_TRACKING = init_error_tracking(env)
 COOKIE = env.get("IPTORRENTS_COOKIE", "")
 RUTORRENT_URL = env.get("RUTORRENT_URL", "")
 RUTORRENT_USER = env.get("RUTORRENT_USERNAME", "")
@@ -498,6 +501,8 @@ def start_heartbeat(url, interval=60):
 
 
 def main():
+    print("Error tracking: on" if ERROR_TRACKING else "Error tracking: off (no GLITCHTIP_DSN)")
+
     required = ("SLACK_BOT_TOKEN", "SLACK_APP_TOKEN", "RUTORRENT_URL", "RUTORRENT_USERNAME",
                 "RUTORRENT_PASSWORD", "IPTORRENTS_COOKIE")
     missing = [key for key in required if not env.get(key)]

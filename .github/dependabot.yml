@@ -14,3 +14,12 @@ updates:
       # a vps-deploy major can change what the server's gate expects, so it lands with the gate's own update
       - dependency-name: "tayl0r/vps-deploy*"   # a reusable workflow's name includes its path
         update-types: ["version-update:semver-major"]
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: daily
+    cooldown:
+      default-days: 7   # vps's DEPLOY.md (tayl0r/vps) § Dependency cooldown
+    ignore:
+      - dependency-name: sentry-sdk
+        update-types: ["version-update:semver-major"]

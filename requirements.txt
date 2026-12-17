@@ -1,1 +1,7 @@
-slack_bolt
+# Pinned, indirect deps included, to releases at least 7 days old (vps DEPLOY.md § Dependency cooldown).
+certifi==2026.11.20
+# Stay on 2.x: 3.0 removed send_default_pii and include_local_variables, which error_tracking.py sets.
+sentry-sdk==2.78.0
+slack_bolt==1.31.1
+slack_sdk==3.50.0
+urllib3==2.8.0

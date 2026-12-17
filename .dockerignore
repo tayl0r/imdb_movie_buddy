@@ -14,6 +14,7 @@ torrents/
 .worktrees/
 __pycache__/
 *.pyc
+tests/
 .claude/
 *.md
 README.md
