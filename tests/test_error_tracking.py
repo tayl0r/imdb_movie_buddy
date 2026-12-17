@@ -197,7 +197,6 @@ class ErrorReportTest(unittest.TestCase):
         self.assertEqual(glitchtip.requests[self.sent_from:], [], "nothing left: no report, no client report")
 
     def test_log_lines_differing_by_an_id_group_as_one(self):
-        # slack_sdk puts each connection's session id in its socket-mode error lines.
         for _ in range(2):
             logging.getLogger("slack_sdk.socket_mode").error(
                 f"on_error invoked (session id: {uuid.uuid4()}, error: BrokenPipeError, message: [Errno 32] Broken pipe)")

@@ -47,7 +47,6 @@ def scrub_event(event, hint):
     event = cut_urls(event)
     logentry = event.get("logentry")
     if logentry and not event.get("exception"):
-        # GlitchTip groups by this, not the title: a log line with an id in it (slack_sdk's socket-mode session id) is
-        # one issue, not one per line.
+        # GlitchTip groups by fingerprint: masking ids (e.g. socket-mode session ids) keeps repeated log lines in one issue.
         event["fingerprint"] = [event.get("logger") or "", _UUID.sub("<id>", logentry.get("message") or "")]
     return event

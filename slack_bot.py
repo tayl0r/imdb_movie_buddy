@@ -513,8 +513,7 @@ def main():
 
     print("Starting Slack bot (socket mode)...")
     start_heartbeat(HEARTBEAT_URL)
-    # The socket-mode client logs through the logger it's given: Bolt's app logger, at WARNING, by default. Its own, at
-    # INFO, puts each connect and close in the log, with the reason.
+    # Default is Bolt's app logger at WARNING; INFO on slack_sdk's own logger surfaces each connect/close with its reason.
     logging.basicConfig(format="%(levelname)s %(name)s: %(message)s")
     socket_logger = logging.getLogger("slack_sdk.socket_mode")
     socket_logger.setLevel(logging.INFO)
