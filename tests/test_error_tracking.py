@@ -1,8 +1,6 @@
 """The leak test (vps DEPLOY.md § Error Tracking): slack_bot.py's own handlers, on a real slack_bolt App, raise into the
-bot's error handler. A local listener stands in for GlitchTip, and the test checks what reaches it.
-
-Real sentry-sdk, real Bolt, at requirements.txt's pins: what they record is what could leak. The fake secrets
-are made at run time, since sentry-sdk copies source lines into reports. Nothing here connects beyond 127.0.0.1.
+bot's error handler, and a local stand-in for GlitchTip is checked for secrets. The fake secrets are made at run time
+because sentry-sdk copies source lines into reports. Nothing here connects beyond 127.0.0.1.
 """
 
 import gzip
@@ -25,7 +23,7 @@ from slack_sdk import WebClient
 import error_tracking
 
 LOCAL = "127.0.0.1"
-refused = []        # every connection or lookup that went beyond LOCAL
+refused = []
 before_scrub = []   # each report as sentry-sdk recorded it, before error_tracking's scrub
 
 
@@ -80,12 +78,11 @@ def setUpModule():
 
     def local_app(**kwargs):
         """A real App on the local Slack, whose dispatch runs the listener (and the error handler) before it returns."""
-        # The real App() calls Slack's auth.test, which can crash the bot at start: tracking must be on by then.
         assert sentry_sdk.get_client().is_active(), "slack_bot must start error tracking before App()"
         return App(client=client, token_verification_enabled=False, process_before_response=True)
 
-    # The bot turns error tracking on at import, as in production, from load_env's GLITCHTIP_DSN; load_env returns
-    # only that and the environment, so a checkout's .env never loads.
+    # The bot starts tracking at import, as in production. The patched load_env returns only this env, so a checkout's
+    # .env never loads.
     env = {"GLITCHTIP_DSN": f"http://public@{LOCAL}:{glitchtip.server_address[1]}/1", "SENTRY_ENVIRONMENT": "test"}
     with mock.patch("env_utils.load_env", return_value=env), mock.patch("slack_bolt.App", side_effect=local_app):
         slack_bot = importlib.import_module("slack_bot")
@@ -123,7 +120,6 @@ class ErrorReportTest(unittest.TestCase):
         sentry_sdk.flush(timeout=5)
 
     def received(self):
-        """The (item type, payload) of every envelope item GlitchTip's stand-in got since setUp."""
         items = []
         for headers, body in glitchtip.requests[self.sent_from:]:
             if headers.get("Content-Encoding") == "gzip":
@@ -134,7 +130,6 @@ class ErrorReportTest(unittest.TestCase):
         return items
 
     def assert_clean_report(self, secret_values, recorded_secret):
-        """The one report a listener error makes, with none of the secrets; returns it."""
         items = self.received()
         self.assertEqual([kind for kind, _ in items], ["event"], "only one error report leaves")
         sent = items[0][1]
@@ -147,7 +142,7 @@ class ErrorReportTest(unittest.TestCase):
         self.assertEqual(refused, [])
         report = json.loads(sent)
         self.assertEqual(report["environment"], "test")
-        self.assertTrue(report["logentry"]["message"].startswith("Unhandled listener error: "))   # the bot's handler
+        self.assertTrue(report["logentry"]["message"].startswith("Unhandled listener error: "))
         frames = report["exception"]["values"][-1]["stacktrace"]["frames"]
         self.assertTrue(frames)
         self.assertFalse([frame for frame in frames if "vars" in frame], "no frame variables")

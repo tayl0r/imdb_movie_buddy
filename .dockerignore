@@ -14,7 +14,6 @@ torrents/
 .worktrees/
 __pycache__/
 *.pyc
-# the leak test runs in verify.sh, not in the image
 tests/
 .claude/
 *.md

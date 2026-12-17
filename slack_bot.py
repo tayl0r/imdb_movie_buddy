@@ -41,7 +41,7 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # Load credentials
 env = load_env()
-# Before App() below, which calls Slack (auth.test) and can crash the bot at start: so that crash is reported too.
+# Before App(), whose auth.test call can crash at start.
 ERROR_TRACKING = init_error_tracking(env)
 COOKIE = env.get("IPTORRENTS_COOKIE", "")
 RUTORRENT_URL = env.get("RUTORRENT_URL", "")
