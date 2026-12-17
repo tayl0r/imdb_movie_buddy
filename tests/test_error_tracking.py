@@ -77,19 +77,18 @@ def setUpModule():
     glitchtip, world = _serve(), _serve()   # world: Slack's API, response_urls and Kuma
     bot_token = fake("xoxb-")
     client = WebClient(token=bot_token, base_url=f"{world.origin}/api/")
-    # A real App on the local Slack, whose dispatch runs the listener (and the error handler) before it returns.
-    # load_env returns {}, so a checkout's .env never loads.
-    with mock.patch("env_utils.load_env", return_value={}), mock.patch(
-        "slack_bolt.App",
-        side_effect=lambda **kwargs: App(client=client, token_verification_enabled=False, process_before_response=True),
-    ):
+
+    def local_app(**kwargs):
+        """A real App on the local Slack, whose dispatch runs the listener (and the error handler) before it returns."""
+        # The real App() calls Slack's auth.test, which can crash the bot at start: tracking must be on by then.
+        assert sentry_sdk.get_client().is_active(), "slack_bot must start error tracking before App()"
+        return App(client=client, token_verification_enabled=False, process_before_response=True)
+
+    # The bot turns error tracking on at import, as in production, from load_env's GLITCHTIP_DSN; load_env returns
+    # only that and the environment, so a checkout's .env never loads.
+    env = {"GLITCHTIP_DSN": f"http://public@{LOCAL}:{glitchtip.server_address[1]}/1", "SENTRY_ENVIRONMENT": "test"}
+    with mock.patch("env_utils.load_env", return_value=env), mock.patch("slack_bolt.App", side_effect=local_app):
         slack_bot = importlib.import_module("slack_bot")
-    # The bot's own main() turns error tracking on, as in production; SocketModeHandler would dial Slack.
-    env = {key: fake(key) for key in ("SLACK_BOT_TOKEN", "SLACK_APP_TOKEN", "RUTORRENT_URL", "RUTORRENT_USERNAME",
-                                      "RUTORRENT_PASSWORD", "IPTORRENTS_COOKIE")}
-    env.update(GLITCHTIP_DSN=f"http://public@{LOCAL}:{glitchtip.server_address[1]}/1", SENTRY_ENVIRONMENT="test")
-    with mock.patch.dict(slack_bot.env, env), mock.patch.object(slack_bot, "SocketModeHandler"):
-        slack_bot.main()
     sentry_sdk.get_global_scope().add_event_processor(
         lambda event, hint: before_scrub.append(json.dumps(event, default=str)) or event)
 

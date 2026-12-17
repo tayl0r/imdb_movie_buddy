@@ -41,6 +41,8 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # Load credentials
 env = load_env()
+# Before App() below, which calls Slack (auth.test) and can crash the bot at start: so that crash is reported too.
+ERROR_TRACKING = init_error_tracking(env)
 COOKIE = env.get("IPTORRENTS_COOKIE", "")
 RUTORRENT_URL = env.get("RUTORRENT_URL", "")
 RUTORRENT_USER = env.get("RUTORRENT_USERNAME", "")
@@ -499,7 +501,7 @@ def start_heartbeat(url, interval=60):
 
 
 def main():
-    print("Error tracking: on" if init_error_tracking(env) else "Error tracking: off (no GLITCHTIP_DSN)")
+    print("Error tracking: on" if ERROR_TRACKING else "Error tracking: off (no GLITCHTIP_DSN)")
 
     required = ("SLACK_BOT_TOKEN", "SLACK_APP_TOKEN", "RUTORRENT_URL", "RUTORRENT_USERNAME",
                 "RUTORRENT_PASSWORD", "IPTORRENTS_COOKIE")
