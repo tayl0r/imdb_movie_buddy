@@ -7,7 +7,9 @@ cd "$(dirname "$0")"
 venv=$(mktemp -d)
 trap 'rm -rf "$venv"' EXIT
 python3 -m venv "$venv"
-"$venv/bin/pip" install --quiet --disable-pip-version-check -r requirements.txt
+# --no-deps, then pip check: a package requirements.txt doesn't pin fails here instead of installing unpinned.
+"$venv/bin/pip" install --quiet --disable-pip-version-check --no-deps -r requirements.txt
+"$venv/bin/pip" check --disable-pip-version-check
 
 "$venv/bin/python" - <<'PY'
 import importlib, os, pathlib, sys
