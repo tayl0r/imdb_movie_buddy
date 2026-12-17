@@ -7,12 +7,14 @@ import gzip
 import http.server
 import importlib
 import json
+import logging
 import secrets
 import sys
 import threading
 import time
 import unittest
 import urllib.request
+import uuid
 from unittest import mock
 
 import sentry_sdk
@@ -146,6 +148,7 @@ class ErrorReportTest(unittest.TestCase):
         frames = report["exception"]["values"][-1]["stacktrace"]["frames"]
         self.assertTrue(frames)
         self.assertFalse([frame for frame in frames if "vars" in frame], "no frame variables")
+        self.assertNotIn("fingerprint", report, "an error keeps GlitchTip's own grouping")
         return report
 
     def assert_crumb_cut_to_origin(self, report):
@@ -192,6 +195,16 @@ class ErrorReportTest(unittest.TestCase):
             sentry_sdk.flush(timeout=5)
         self.assertIn(marker, "".join(before_scrub[self.recorded_from:]), "the SDK recorded it: not vacuous")
         self.assertEqual(glitchtip.requests[self.sent_from:], [], "nothing left: no report, no client report")
+
+    def test_log_lines_differing_by_an_id_group_as_one(self):
+        for _ in range(2):
+            logging.getLogger("slack_sdk.socket_mode").error(
+                f"on_error invoked (session id: {uuid.uuid4()}, error: BrokenPipeError, message: [Errno 32] Broken pipe)")
+        sentry_sdk.flush(timeout=5)
+        reports = [json.loads(payload) for kind, payload in self.received() if kind == "event"]
+        self.assertEqual([report["fingerprint"] for report in reports], 2 * [[
+            "slack_sdk.socket_mode",
+            "on_error invoked (session id: <id>, error: BrokenPipeError, message: [Errno 32] Broken pipe)"]])
 
     def test_scrub_stays_fast_on_a_long_string(self):
         # sentry-sdk 2.x sends strings whole, and the scrub runs in the listener's thread: it mustn't stall on one.
