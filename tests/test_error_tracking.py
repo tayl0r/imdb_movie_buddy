@@ -1,7 +1,7 @@
 """The leak test (vps DEPLOY.md § Error Tracking): slack_bot.py's own handlers, on a real slack_bolt App, raise into the
 bot's error handler. A local listener stands in for GlitchTip, and the test checks what reaches it.
 
-Real sentry-sdk, real Bolt: both float in requirements.txt, and what they record is what could leak. The fake secrets
+Real sentry-sdk, real Bolt, at requirements.txt's pins: what they record is what could leak. The fake secrets
 are made at run time, since sentry-sdk copies source lines into reports. Nothing here connects beyond 127.0.0.1.
 """
 
@@ -51,7 +51,7 @@ class _Recorder(http.server.BaseHTTPRequestHandler):
 
     def _record(self):
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
-        self.server.requests.append((self.path, self.headers, body))
+        self.server.requests.append((self.headers, body))
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.end_headers()
@@ -116,7 +116,7 @@ def action_body(value, response_url, token):
 class ErrorReportTest(unittest.TestCase):
     def setUp(self):
         sentry_sdk.get_isolation_scope().clear_breadcrumbs()
-        self.first = (len(glitchtip.requests), len(world.requests), len(before_scrub))
+        self.sent_from, self.world_from, self.recorded_from = len(glitchtip.requests), len(world.requests), len(before_scrub)
 
     def dispatch(self, body):
         slack_bot.app.dispatch(BoltRequest(body=body, mode="socket_mode"))
@@ -125,7 +125,7 @@ class ErrorReportTest(unittest.TestCase):
     def received(self):
         """The (item type, payload) of every envelope item GlitchTip's stand-in got since setUp."""
         items = []
-        for _, headers, body in glitchtip.requests[self.first[0]:]:
+        for headers, body in glitchtip.requests[self.sent_from:]:
             if headers.get("Content-Encoding") == "gzip":
                 body = gzip.decompress(body)
             else:
@@ -140,8 +140,8 @@ class ErrorReportTest(unittest.TestCase):
         sent = items[0][1]
         for value in secret_values + [bot_token]:
             self.assertNotIn(value, sent)
-        self.assertIn(recorded_secret, "".join(before_scrub[self.first[2]:]), "the SDK recorded it: not vacuous")
-        for _, headers, _ in world.requests[self.first[1]:]:
+        self.assertIn(recorded_secret, "".join(before_scrub[self.recorded_from:]), "the SDK recorded it: not vacuous")
+        for headers, _ in world.requests[self.world_from:]:
             self.assertNotIn("sentry-trace", headers)
             self.assertNotIn("baggage", headers)
         self.assertEqual(refused, [])
@@ -195,8 +195,8 @@ class ErrorReportTest(unittest.TestCase):
         with mock.patch.object(error_tracking, "cut_urls", side_effect=RuntimeError("scrub failed")):
             sentry_sdk.capture_message(marker)
             sentry_sdk.flush(timeout=5)
-        self.assertIn(marker, "".join(before_scrub[self.first[2]:]), "the SDK recorded it: not vacuous")
-        self.assertEqual(glitchtip.requests[self.first[0]:], [], "nothing left: no report, no client report")
+        self.assertIn(marker, "".join(before_scrub[self.recorded_from:]), "the SDK recorded it: not vacuous")
+        self.assertEqual(glitchtip.requests[self.sent_from:], [], "nothing left: no report, no client report")
 
     def test_scrub_stays_fast_on_a_long_string(self):
         # sentry-sdk 2.x sends strings whole, and the scrub runs in the listener's thread: it mustn't stall on one.
