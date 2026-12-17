@@ -34,6 +34,7 @@ scrape_imdb.py → data/*.json → index.html (browse/select) → lists/want_to_
 - **`server.py`** — Dev HTTP server (port 8000) with `POST /save-csv` and `GET /api/lists` endpoints
 - **`slack_bot.py`** — Slack bot (socket mode) exposing `/torrent Movie [year]` (and DMs). Searches IPTorrents, shows the best match with Download/Show-All buttons, then downloads + uploads to ruTorrent with auto-categorization. Restricted to `SLACK_ALLOWED_USER`. Deployed to the VPS (see Deployment).
 - **`imdb_lookup.py`** — Looks up a single movie's IMDB metadata (genres, certificate) for categorization; checks local `data/` first, then the live IMDB API. Used by `slack_bot.py`.
+- **`error_tracking.py`** — GlitchTip error tracking for `slack_bot.py` (sentry-sdk 2.x), and the scrub every report passes before it leaves: no frame variables, no request bodies, no trace headers to other hosts, every URL cut to its origin (scheme, host, port). Does nothing without `GLITCHTIP_DSN`. Its leak test is `tests/test_error_tracking.py`.
 - **`env_utils.py`** — Shared `.env` loader. Reads the `.env` file then overlays real environment variables (so the same code works locally and in containers where secrets are injected as env vars).
 - **`index.html`** — Single-file frontend (HTML + CSS + vanilla JS, no build step). Scrollable grid of movies, filtering, detail popups, CSV export/save.
 
@@ -55,12 +56,13 @@ python3 torrent_sizes.py                          # Show sizes of torrents in wa
 
 ## Local checks
 
-**Local checks: `./verify.sh`.** It imports every root module, which also compiles it, `slack_bot.py` included with `slack_bolt` stubbed, so a syntax error or a broken import between the repo's own modules fails it. The repo has no test suite. Run it before calling a PR ready: no workflow runs on pull requests. The deploy runs the same command before it builds, so a red check stops the deploy. It needs only `python3`: it installs nothing and needs no credentials. Keep a new script's work under `if __name__ == "__main__":`, since verify runs every module's top level for real, with the checkout's `.env` (a script that exits at import fails it), and if `slack_bot.py` starts using a new third-party module, or a new name from one at import, add it to verify.sh's stubs: each module is its own `sys.modules` entry, spec'd to the names used.
+**Local checks: `./verify.sh`.** It installs `requirements.txt` into a throwaway venv, then imports every root module, which also compiles it, `slack_bot.py` included with `slack_bolt` stubbed, so a syntax error or a broken import between the repo's own modules fails it. Then it runs `tests/` (stdlib `unittest`): the leak test drives `slack_bot.py`'s own handlers, on a real Bolt app, into errors, and checks that what reaches a local stand-in for GlitchTip holds none of the test's fake secrets. Run it before calling a PR ready: no workflow runs on pull requests. The deploy runs the same command before it builds, so a red check stops the deploy. It needs `python3` and PyPI, and no credentials. Keep a new script's work under `if __name__ == "__main__":`, since verify runs every module's top level for real, with the checkout's `.env` (a script that exits at import fails it). A new third-party module goes in `requirements.txt`. The import check stubs `slack_bolt`, whose `App` refuses to start without a token: if `slack_bot.py` starts using a new name from it at import, add it to the stubs (each module is its own `sys.modules` entry, spec'd to the names used).
 
 ## Key Implementation Details
 
-- **Python scripts use stdlib only** (`urllib.request`, `json`, `csv`, `re`, `base64`) — the one exception is `slack_bot.py`, which needs `slack_bolt` (see `requirements.txt`).
-- **Credentials** live in `.env` (gitignored): `IPTORRENTS_COOKIE`, `RUTORRENT_URL`, `RUTORRENT_USERNAME`, `RUTORRENT_PASSWORD`, plus for the Slack bot `SLACK_BOT_TOKEN`, `SLACK_APP_TOKEN`, `SLACK_ALLOWED_USER`. See `.env.example`.
+- **Python scripts use stdlib only** (`urllib.request`, `json`, `csv`, `re`, `base64`) — the exceptions are the Slack bot's: `slack_bot.py` needs `slack_bolt`, and `error_tracking.py` needs `sentry-sdk` (see `requirements.txt`).
+- **Credentials** live in `.env` (gitignored): `IPTORRENTS_COOKIE`, `RUTORRENT_URL`, `RUTORRENT_USERNAME`, `RUTORRENT_PASSWORD`, plus for the Slack bot `SLACK_BOT_TOKEN`, `SLACK_APP_TOKEN`, `SLACK_ALLOWED_USER`, and for its error tracking `GLITCHTIP_DSN` and `SENTRY_ENVIRONMENT` (on the server only: without a DSN, local runs never report). See `.env.example`.
+- **Error tracking** (`error_tracking.py`): GlitchTip gets the bot's unhandled errors (a listener's, through `handle_uncaught_error`'s `logger.exception`, and a crash) and every `logging` record at ERROR or above. A `print` never reaches it. So a new caught failure that nothing else surfaces (no Slack reply, no Kuma alert) logs at ERROR, not only a print. `sentry-sdk` stays below 3: 3.0 removed options the scrub sets, and a 3.x install fails the leak test and the bot's start.
 - **Torrent matching** (`torrent_utils.py`): normalizes `&`/`+` → `and`, strips punctuation from both sides, filters `and` as a stopword, tries compact (spaceless) matching for concatenated names, supports year ±1 fuzzy matching (exact year preferred).
 - **Torrent ranking** (`search_iptorrents.py:rank_results`): prefers 1080p over 720p. Within each resolution: smallest x265 under 4 GB → smallest x264 under 4 GB → largest other under 4 GB.
 - **Deduplication** at every stage: scraper skips existing years, `download_all.py` skips existing torrents, `upload_rutorrent.py` tracks uploaded files in `.uploaded`.
@@ -82,7 +84,9 @@ single Docker container.
   through the VPS deploy gate (see `../vps/DEPLOY.md` § "How a deploy reaches the server").
 - **On the server**: `/opt/apps/torrent-bot/` holds `docker-compose.yml` and a
   hand-created `.env` (never committed). The `.env` provides all credentials, injected
-  into the container as environment variables via `env_file:` (read by `env_utils.load_env`).
+  into the container as environment variables via `env_file:` (read by `env_utils.load_env`),
+  including `GLITCHTIP_DSN` (the `torrent-bot-api` GlitchTip project's) and `SENTRY_ENVIRONMENT=production`.
+  The bot prints `Error tracking: on` (or `off`) as it starts.
 - **Deploy secrets**: `VPS_HOST`, `VPS_DEPLOY_USER` and `VPS_DEPLOY_KEY`, in the repo's `vps`
   environment. Only `deploy/rotate-key.sh torrent-bot`, run from a vps checkout, sets or
   rotates them; never set them by hand.
