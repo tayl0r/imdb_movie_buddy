@@ -17,7 +17,7 @@ def init_error_tracking(env):
         return False
     sentry_sdk.init(
         dsn=env["GLITCHTIP_DSN"],
-        environment=env.get("SENTRY_ENVIRONMENT"),
+        environment="development" if env.get("DEPLOY_ENV") == "development" else "production",
         send_default_pii=False,
         include_local_variables=False,   # frames hold the IPTorrents cookie, the ruTorrent login and the Slack tokens
         max_request_body_size="never",   # DEPLOY.md: request bodies are never read

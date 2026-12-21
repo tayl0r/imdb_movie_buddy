@@ -61,7 +61,7 @@ python3 torrent_sizes.py                          # Show sizes of torrents in wa
 ## Key Implementation Details
 
 - **Python scripts use stdlib only** (`urllib.request`, `json`, `csv`, `re`, `base64`) — the exceptions are the Slack bot's: `slack_bot.py` needs `slack_bolt`, and `error_tracking.py` needs `sentry-sdk` (see `requirements.txt`).
-- **Credentials** live in `.env` (gitignored): `IPTORRENTS_COOKIE`, `RUTORRENT_URL`, `RUTORRENT_USERNAME`, `RUTORRENT_PASSWORD`, plus for the Slack bot `SLACK_BOT_TOKEN`, `SLACK_APP_TOKEN`, `SLACK_ALLOWED_USER`, and for its error tracking `GLITCHTIP_DSN` and `SENTRY_ENVIRONMENT` (on the server only: without a DSN, local runs never report). See `.env.example`.
+- **Credentials** live in `.env` (gitignored): `IPTORRENTS_COOKIE`, `RUTORRENT_URL`, `RUTORRENT_USERNAME`, `RUTORRENT_PASSWORD`, plus for the Slack bot `SLACK_BOT_TOKEN`, `SLACK_APP_TOKEN`, `SLACK_ALLOWED_USER`, and for its error tracking `GLITCHTIP_DSN` (on the server only: without a DSN, local runs never report). See `.env.example`.
 - **Error tracking** (`error_tracking.py`): GlitchTip gets the bot's unhandled errors (a listener's, through `handle_uncaught_error`'s `logger.exception`, and a crash) and every `logging` record at ERROR or above. A `print` never reaches it. So a new caught failure that nothing else surfaces (no Slack reply, no Kuma alert) logs at ERROR, not only a print. A log line's report groups by its logger and its message with UUIDs masked (a fingerprint the scrub sets), so a line carrying an id, like slack_sdk's socket-mode session id, makes one issue, not one per line. `sentry-sdk` stays on 2.x (Dependabot skips its majors): 3.0 removed options the scrub sets, and a 3.x install fails the leak test and the bot's start.
 - **Torrent matching** (`torrent_utils.py`): normalizes `&`/`+` → `and`, strips punctuation from both sides, filters `and` as a stopword, tries compact (spaceless) matching for concatenated names, supports year ±1 fuzzy matching (exact year preferred).
 - **Torrent ranking** (`search_iptorrents.py:rank_results`): prefers 1080p over 720p. Within each resolution: smallest x265 under 4 GB → smallest x264 under 4 GB → largest other under 4 GB.
@@ -83,9 +83,11 @@ single Docker container.
   `ghcr.io/tayl0r/imdb_movie_buddy:latest`, then `deploy`, which redeploys `torrent-bot`
   through the VPS deploy gate (see `../vps/DEPLOY.md` § "How a deploy reaches the server").
 - **On the server**: `/opt/apps/torrent-bot/` holds `docker-compose.yml` and a
-  hand-created `.env` (never committed). The `.env` provides all credentials, injected
-  into the container as environment variables via `env_file:` (read by `env_utils.load_env`),
-  including `GLITCHTIP_DSN` (the `torrent-bot-api` GlitchTip project's) and `SENTRY_ENVIRONMENT=production`.
+  hand-created `.env` (never committed). The compose file sets `DEPLOY_ENV: production`,
+  the errors' environment in GlitchTip; never set it in a `.env`. The `.env` provides all
+  credentials, injected into the container as environment variables via `env_file:` (read
+  by `env_utils.load_env`), including `GLITCHTIP_DSN` (the `torrent-bot-api` GlitchTip
+  project's).
   The bot prints `Error tracking: on` (or `off`) as it starts.
   It logs the socket-mode client's connects and closes, with their reasons, at INFO (`slack_sdk.socket_mode`).
 - **Deploy secrets**: `VPS_HOST`, `VPS_DEPLOY_USER` and `VPS_DEPLOY_KEY`, in the repo's `vps`

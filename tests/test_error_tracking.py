@@ -85,7 +85,7 @@ def setUpModule():
 
     # The bot starts tracking at import, as in production. The patched load_env returns only this env, so a checkout's
     # .env never loads.
-    env = {"GLITCHTIP_DSN": f"http://public@{LOCAL}:{glitchtip.server_address[1]}/1", "SENTRY_ENVIRONMENT": "test"}
+    env = {"GLITCHTIP_DSN": f"http://public@{LOCAL}:{glitchtip.server_address[1]}/1", "DEPLOY_ENV": "development"}
     with mock.patch("env_utils.load_env", return_value=env), mock.patch("slack_bolt.App", side_effect=local_app):
         slack_bot = importlib.import_module("slack_bot")
     sentry_sdk.get_global_scope().add_event_processor(
@@ -143,7 +143,7 @@ class ErrorReportTest(unittest.TestCase):
             self.assertNotIn("baggage", headers)
         self.assertEqual(refused, [])
         report = json.loads(sent)
-        self.assertEqual(report["environment"], "test")
+        self.assertEqual(report["environment"], "development")
         self.assertTrue(report["logentry"]["message"].startswith("Unhandled listener error: "))
         frames = report["exception"]["values"][-1]["stacktrace"]["frames"]
         self.assertTrue(frames)
@@ -205,6 +205,13 @@ class ErrorReportTest(unittest.TestCase):
         self.assertEqual([report["fingerprint"] for report in reports], 2 * [[
             "slack_sdk.socket_mode",
             "on_error invoked (session id: <id>, error: BrokenPipeError, message: [Errno 32] Broken pipe)"]])
+
+    def test_only_exactly_development_is_dev(self):
+        for env, label in (({"DEPLOY_ENV": "development"}, "development"), ({}, "production"),
+                           ({"DEPLOY_ENV": "Development"}, "production"), ({"DEPLOY_ENV": " development "}, "production")):
+            with self.subTest(env=env), mock.patch.object(sentry_sdk, "init") as init:
+                error_tracking.init_error_tracking({"GLITCHTIP_DSN": "unused", **env})
+                self.assertEqual(init.call_args.kwargs["environment"], label)
 
     def test_scrub_stays_fast_on_a_long_string(self):
         # sentry-sdk 2.x sends strings whole, and the scrub runs in the listener's thread: it mustn't stall on one.
