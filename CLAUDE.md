@@ -82,11 +82,12 @@ single Docker container.
   job), then `test` (`./verify.sh` on Python 3.12), then `build`, which builds and pushes
   `ghcr.io/tayl0r/imdb_movie_buddy:latest`, then `deploy`, which redeploys `torrent-bot`
   through the VPS deploy gate (see `../vps/DEPLOY.md` § "How a deploy reaches the server").
-- **On the server**: `/opt/apps/torrent-bot/` holds `docker-compose.yml`, which sets
-  `DEPLOY_ENV: production` (the errors' environment in GlitchTip comes from it; never set it in a `.env`), and a
-  hand-created `.env` (never committed). The `.env` provides all credentials, injected
-  into the container as environment variables via `env_file:` (read by `env_utils.load_env`),
-  including `GLITCHTIP_DSN` (the `torrent-bot-api` GlitchTip project's).
+- **On the server**: `/opt/apps/torrent-bot/` holds `docker-compose.yml` and a
+  hand-created `.env` (never committed). The compose file sets `DEPLOY_ENV: production`,
+  the errors' environment in GlitchTip; never set it in a `.env`. The `.env` provides all
+  credentials, injected into the container as environment variables via `env_file:` (read
+  by `env_utils.load_env`), including `GLITCHTIP_DSN` (the `torrent-bot-api` GlitchTip
+  project's).
   The bot prints `Error tracking: on` (or `off`) as it starts.
   It logs the socket-mode client's connects and closes, with their reasons, at INFO (`slack_sdk.socket_mode`).
 - **Deploy secrets**: `VPS_HOST`, `VPS_DEPLOY_USER` and `VPS_DEPLOY_KEY`, in the repo's `vps`
