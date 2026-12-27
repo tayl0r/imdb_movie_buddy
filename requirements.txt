@@ -1,6 +1,6 @@
 # Pinned, indirect deps included, to releases at least 7 days old (vps DEPLOY.md § Dependency cooldown).
-# These options apply to every install of this file. --require-hashes: without it, a file that lost all its hashes
-# would install unchecked. --only-binary: a source build would fetch unpinned build tools.
+# Set here so every install gets them. --require-hashes: else a file that lost all its hashes would install unchecked.
+# --only-binary: a source build would fetch unpinned build tools.
 --require-hashes
 --only-binary :all:
 certifi==2026.11.20 \
