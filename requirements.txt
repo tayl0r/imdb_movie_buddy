@@ -1,6 +1,6 @@
 # Pinned, indirect deps included, to releases at least 7 days old (vps DEPLOY.md § Dependency cooldown).
-# The two options hold for every installer of this file (the Dockerfile, verify.sh, bot_setup.sh): refuse a package
-# with no hash here, and never build one from source, which would fetch unpinned build tools.
+# These options apply to every install of this file. --require-hashes: without it, a file that lost all its hashes
+# would install unchecked. --only-binary: a source build would fetch unpinned build tools.
 --require-hashes
 --only-binary :all:
 certifi==2026.11.20 \

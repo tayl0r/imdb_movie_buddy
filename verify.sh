@@ -7,7 +7,6 @@ cd "$(dirname "$0")"
 venv=$(mktemp -d)
 trap 'rm -rf "$venv"' EXIT
 python3 -m venv "$venv"
-# The Dockerfile's install: requirements.txt itself makes pip refuse a package it doesn't pin.
 "$venv/bin/pip" install --quiet --disable-pip-version-check -r requirements.txt
 
 "$venv/bin/python" - <<'PY'

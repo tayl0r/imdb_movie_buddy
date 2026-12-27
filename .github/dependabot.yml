@@ -30,6 +30,6 @@ updates:
     cooldown:
       default-days: 7   # vps's DEPLOY.md (tayl0r/vps) § Dependency cooldown
     ignore:
-      # a new Python is a task, not an auto-merge: deploy.yml's test job runs 3.12 too
+      # a new Python is a task, not an auto-merge: deploy.yml's test job must change with it
       - dependency-name: "*"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
