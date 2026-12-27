@@ -1,7 +1,21 @@
 # Pinned, indirect deps included, to releases at least 7 days old (vps DEPLOY.md § Dependency cooldown).
-certifi==2026.11.20
+# Set here so every install gets them. --require-hashes: else a file that lost all its hashes would install unchecked.
+# --only-binary: a source build would fetch unpinned build tools.
+--require-hashes
+--only-binary :all:
+certifi==2026.11.20 \
+    --hash=sha256:7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f \
+    --hash=sha256:af1cb240a8133f105aa52684a3a3258339d7f2fd0bd4e2812698ff5cf5588c4e
 # Stay on 2.x: 3.0 removed send_default_pii and include_local_variables, which error_tracking.py sets.
-sentry-sdk==2.78.0
-slack_bolt==1.31.2
-slack_sdk==3.53.0
-urllib3==2.8.1
+sentry-sdk==2.78.0 \
+    --hash=sha256:225c677475350236a42a8ba4207b9635728ced91030fb3becfdc111dfbd1db97 \
+    --hash=sha256:721a5163207c012748aae4f6fd6a176f52ac4d7aab049d34847722ee339b2a37
+slack_bolt==1.31.2 \
+    --hash=sha256:521d99d5ea2f819a100165bb4a7f84a0f6115ebe303802665bb9cc811c138598 \
+    --hash=sha256:7c6029c4670a9330826d48cc8190b2d717c66befeb708cbd6bda628624df7735
+slack_sdk==3.53.0 \
+    --hash=sha256:6f888678c026d06872d583b3b3cfc9f069b4431fbca1e97f953f50fd6d7ae6bb \
+    --hash=sha256:ff29e1276e021bf28450269b8035561e9004f2cee4a219c2a3d0ba0fd5744259
+urllib3==2.8.1 \
+    --hash=sha256:12e17a1ecf5a4b92c85b50e43c624b039033bf0ffadb98f77cd8e53fa57b0435 \
+    --hash=sha256:e7d3300530d62cdca7358781619e2d9ec169098e948ec0a2c5bef45b652f6b95

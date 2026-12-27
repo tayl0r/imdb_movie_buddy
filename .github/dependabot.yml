@@ -23,3 +23,13 @@ updates:
     ignore:
       - dependency-name: sentry-sdk
         update-types: ["version-update:semver-major"]
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: daily
+    cooldown:
+      default-days: 7   # vps's DEPLOY.md (tayl0r/vps) § Dependency cooldown
+    ignore:
+      # a new Python also needs deploy.yml's test job changed
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
